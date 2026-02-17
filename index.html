@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USMLE Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+        const { 
+            CheckCircle, Circle, Trophy, Flame, Star, Clock, BookOpen, 
+            Stethoscope, Calendar, Medal, Target, Play, Pause, RotateCcw, 
+            Coffee, Gamepad, IceCream, Tv, BarChart3, CalendarDays, Timer: StopwatchIcon 
+        } = lucide;
+
+        const App = () => {
+            const startDate = new Date('2026-02-18');
+            const targetDate = new Date('2026-09-15');
+            const totalBnBPages = 353;
+            const levelUpThreshold = 1000;
+            const totalUWQuestions = 3800;
+            const moduleWeeks = 9;
+            const moduleDays = moduleWeeks * 7;
+
+            const [userStats, setUserStats] = useState(() => {
+                const saved = localStorage.getItem('usmle_stats');
+                return saved ? JSON.parse(saved) : { xp: 0, level: 1, streak: 0, pagesRead: 0, totalUWDone: 0 };
+            });
+
+            const [dailyTasks, setDailyTasks] = useState(() => {
+                const saved = localStorage.getItem('daily_tasks');
+                return saved ? JSON.parse(saved) : [
+                    { id: 1, category: 'USMLE', title: 'USMLE Base Block 1 (80 min)', goal: '6 صفحات / 36 شريحة', duration: 80, completed: false, xp: 80 },
+                    { id: 2, category: 'USMLE', title: 'USMLE Base Block 2 (80 min)', goal: '6 صفحات / 36 شريحة', duration: 80, completed: false, xp: 80 },
+                    { id: 3, category: 'USMLE', title: 'مراجعة ما تم مذاكرته أمس (40 min)', goal: 'مراجعة USMLE', duration: 40, completed: false, xp: 40 },
+                    { id: 4, category: 'Clinical', title: 'Clinical Block 1 - نظري (80 min)', goal: 'تركيز الموديول الحالي', duration: 80, completed: false, xp: 80 },
+                    { id: 5, category: 'Clinical', title: 'Clinical Block 2 - عملي (80 min)', goal: 'تركيز الموديول الحالي', duration: 80, completed: false, xp: 80 },
+                    { id: 6, category: 'Clinical', title: 'مراجعة Clinical أمس (40 min)', goal: 'مراجعة الكلينيكال', duration: 40, completed: false, xp: 40 },
+                    { id: 7, category: 'Review', title: 'ANKI (Prev Blocks) (60 min)', goal: 'تكرار متباعد', duration: 60, completed: false, xp: 60 },
+                    { id: 8, category: 'Review', title: 'Clinical Daily ANKI (30 min)', goal: 'مراجعة كلينيكال مركزة', duration: 30, completed: false, xp: 30 },
+                    { id: 9, category: 'UWorld', title: 'UW Block 1 (7 Qs) (50 min)', goal: 'مواضيع مختلطة', duration: 50, completed: false, xp: 50 },
+                    { id: 10, category: 'UWorld', title: 'UW Block 2 (7 Qs) (50 min)', goal: 'مواضيع مختلطة', duration: 50, completed: false, xp: 50 },
+                    { id: 11, category: 'UWorld', title: 'UW Block 3 (7 Qs) (50 min)', goal: 'مواضيع مختلطة', duration: 50, completed: false, xp: 50 },
+                    { id: 12, category: 'UWorld', title: 'UW Block 4 (7 Qs Random) (50 min)', goal: 'عشوائي شامل', duration: 50, completed: false, xp: 50 },
+                ];
+            });
+
+            useEffect(() => {
+                localStorage.setItem('usmle_stats', JSON.stringify(userStats));
+                localStorage.setItem('daily_tasks', JSON.stringify(dailyTasks));
+            }, [userStats, dailyTasks]);
+
+            const clinicalProgress = useMemo(() => {
+                const today = new Date();
+                const diffTime = today - startDate;
+                const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+                let surgProg = 0, medProg = 0;
+                if (diffDays >= 0) {
+                    if (diffDays < moduleDays) { surgProg = Math.min(100, Math.round((diffDays / moduleDays) * 100)); }
+                    else { surgProg = 100; medProg = Math.min(100, Math.round(((diffDays - moduleDays) / moduleDays) * 100)); }
+                }
+                return { surgery: surgProg, medicine: medProg, daysElapsed: Math.max(0, diffDays) };
+            }, []);
+
+            const level = Math.floor(userStats.xp / levelUpThreshold) + 1;
+            const currentLevelProgress = (userStats.xp % levelUpThreshold) / 10;
+            const daysRemaining = Math.max(0, Math.ceil((targetDate - new Date()) / (1000 * 60 * 60 * 24)));
+            const bnbPercentage = ((userStats.pagesRead / totalBnBPages) * 100).toFixed(1);
+            const uwPercentage = ((userStats.totalUWDone / totalUWQuestions) * 100).toFixed(1);
+
+            const [stopwatchTime, setStopwatchTime] = useState(0); 
+            const [isStopwatchActive, setIsStopwatchActive] = useState(false);
+            const stopwatchRef = useRef(null);
+
+            useEffect(() => {
+                if (isStopwatchActive) {
+                    stopwatchRef.current = setInterval(() => setStopwatchTime(prev => prev + 1), 1000);
+                } else { clearInterval(stopwatchRef.current); }
+                return () => clearInterval(stopwatchRef.current);
+            }, [isStopwatchActive]);
+
+            const formatStopwatch = (s) => {
+                const hrs = Math.floor(s / 3600);
+                const mins = Math.floor((s % 3600) / 60);
+                const secs = s % 60;
+                return `${hrs > 0 ? hrs + ':' : ''}${mins < 10 && hrs > 0 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            };
+
+            const toggleTask = (id) => {
+                setDailyTasks(prev => prev.map(task => {
+                    if (task.id === id) {
+                        const newState = !task.completed;
+                        if (newState) {
+                            setUserStats(s => ({ 
+                                ...s, xp: s.xp + task.xp, 
+                                totalUWDone: task.category === 'UWorld' ? Math.min(totalUWQuestions, s.totalUWDone + 7) : s.totalUWDone,
+                                pagesRead: task.id <= 2 ? Math.min(totalBnBPages, s.pagesRead + 6) : s.pagesRead
+                            }));
+                        } else {
+                            setUserStats(s => ({ 
+                                ...s, xp: Math.max(0, s.xp - task.xp), 
+                                totalUWDone: task.category === 'UWorld' ? Math.max(0, s.totalUWDone - 7) : s.totalUWDone,
+                                pagesRead: task.id <= 2 ? Math.max(0, s.pagesRead - 6) : s.pagesRead
+                            }));
+                        }
+                        return { ...task, completed: newState };
+                    }
+                    return task;
+                }));
+            };
+
+            const resetDailyTasks = () => {
+                setDailyTasks(prev => prev.map(t => ({ ...t, completed: false })));
+                setUserStats(s => ({ ...s, streak: s.streak + 1 }));
+                setStopwatchTime(0);
+                setIsStopwatchActive(false);
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-24" dir="rtl">
+                    <header className="bg-white border-b sticky top-0 z-20 shadow-sm px-4 py-4">
+                        <div className="max-w-4xl mx-auto flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white"><Trophy size={20}/></div>
+                                <div>
+                                    <h1 className="text-lg font-bold">رحلة عبد الرحمن</h1>
+                                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                                        <span>Lvl {level}</span>
+                                        <div className="w-16 h-1 bg-slate-100 rounded-full overflow-hidden">
+                                            <div className="h-full bg-blue-500" style={{ width: `${currentLevelProgress}%` }}></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex gap-4 items-center">
+                                <div className="bg-orange-50 text-orange-600 px-3 py-1 rounded-lg text-xs font-bold">🔥 {userStats.streak} يوم</div>
+                                <div className="text-left"><p className="text-lg font-black text-blue-700">{daysRemaining} يوم</p></div>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="max-w-4xl mx-auto px-4 mt-6 space-y-6">
+                        <section className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div className="bg-orange-50 p-3 rounded-xl">
+                                <p className="text-[10px] text-orange-600 font-bold">UWORLD</p>
+                                <p className="text-xl font-black text-orange-700">{userStats.totalUWDone}</p>
+                            </div>
+                            <div className="bg-emerald-50 p-3 rounded-xl">
+                                <p className="text-[10px] text-emerald-600 font-bold">BNB</p>
+                                <p className="text-xl font-black text-emerald-700">{userStats.pagesRead}</p>
+                            </div>
+                            <div className="bg-blue-50 p-3 rounded-xl text-blue-700 font-bold">الجراحة: {clinicalProgress.surgery}%</div>
+                            <div className="bg-purple-50 p-3 rounded-xl text-purple-700 font-bold">الباطنة: {clinicalProgress.medicine}%</div>
+                        </section>
+
+                        <section className="bg-slate-900 text-white p-6 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-4">
+                            <div className="text-4xl font-mono">{formatStopwatch(stopwatchTime)}</div>
+                            <div className="flex gap-2">
+                                <button onClick={() => setIsStopwatchActive(!isStopwatchActive)} className="bg-blue-600 px-6 py-2 rounded-full font-bold">{isStopwatchActive ? 'إيقاف' : 'بدء المذاكرة'}</button>
+                                <button onClick={() => {setStopwatchTime(0); setIsStopwatchActive(false);}} className="bg-slate-700 p-2 rounded-full"><RotateCcw size={20}/></button>
+                            </div>
+                        </section>
+
+                        <section>
+                            <div className="flex justify-between items-center mb-4">
+                                <h2 className="font-bold flex items-center gap-2"><CalendarDays size={20}/> مهام اليوم</h2>
+                                <button onClick={resetDailyTasks} className="text-xs text-slate-500 underline">تصفير اليوم</button>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                {dailyTasks.map(task => (
+                                    <div key={task.id} onClick={() => toggleTask(task.id)} className={`flex items-center gap-3 p-4 rounded-xl border cursor-pointer transition-all ${task.completed ? 'bg-slate-50 opacity-50' : 'bg-white shadow-sm'}`}>
+                                        {task.completed ? <CheckCircle className="text-emerald-500" /> : <Circle className="text-slate-300" />}
+                                        <div className="flex-1">
+                                            <p className={`text-sm font-bold ${task.completed ? 'line-through' : ''}`}>{task.title}</p>
+                                            <p className="text-[10px] text-slate-500">{task.goal}</p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    </main>
+
+                    <footer className="fixed bottom-4 left-0 right-0 flex justify-center px-4">
+                        <div className="bg-white shadow-xl border border-slate-200 px-6 py-3 rounded-full flex gap-6 text-xs font-bold">
+                            <div className="text-emerald-600">تم: {dailyTasks.filter(t=>t.completed).length}/12</div>
+                            <div className="text-orange-600">UW: {userStats.totalUWDone}</div>
+                            <div className="text-blue-600">Level: {level}</div>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('./sw.js');
+        }
+    </script>
+</body>
+</html>
